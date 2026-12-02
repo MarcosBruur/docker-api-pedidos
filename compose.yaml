@@ -4,7 +4,7 @@ services:
     ports:
       - "127.0.0.1:3002:3000"
     environment:
-      PGHOST: db-inexistente
+      PGHOST: db
       PGPORT: "5432"
       PGUSER: pedidos
       PGPASSWORD: pedidos_local
