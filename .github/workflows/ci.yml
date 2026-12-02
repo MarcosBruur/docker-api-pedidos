@@ -1,0 +1,32 @@
+name: CI de API Pedidos
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  integracion:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código del commit
+        uses: actions/checkout@v6
+
+      - name: Construir y levantar API y PostgreSQL
+        run: docker compose up -d --build
+
+      - name: Comprobar la conexión a PostgreSQL
+        run: |
+          curl --fail --silent --show-error \
+            --retry 10 --retry-delay 2 --retry-connrefused \
+            --max-time 5 \
+            http://127.0.0.1:3002/health
+
+      - name: Mostrar logs si falla la prueba
+        if: failure()
+        run: docker compose logs --no-color --tail 100
