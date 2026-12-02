@@ -57,7 +57,7 @@ jobs:
 
     steps:
       - name: Descargar la imagen probada
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: api-image
 
