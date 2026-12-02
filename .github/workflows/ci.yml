@@ -30,3 +30,44 @@ jobs:
       - name: Mostrar logs si falla la prueba
         if: failure()
         run: docker compose logs --no-color --tail 100
+
+      - name: Guardar la imagen probada
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          container_id="$(docker compose ps -q api)"
+          image_id="$(docker inspect --format '{{.Image}}' "$container_id")"
+          docker tag "$image_id" api-pedidos:ci
+          docker save -o api-image.tar api-pedidos:ci
+
+      - name: Compartir la imagen con el job de publicación
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-image
+          path: api-image.tar
+          retention-days: 1
+  publicar:
+    needs: integracion
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Descargar la imagen probada
+        uses: actions/download-artifact@v4
+        with:
+          name: api-image
+
+      - name: Publicar en GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load -i api-image.tar
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          docker tag api-pedidos:ci "$image"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          echo "Imagen publicada: $image"
